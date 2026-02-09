@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <title>PDF Editor - Home</title>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+  </head>
+  <body class="bg-white text-gray-900 flex flex-col min-h-screen">
+    <header class="bg-white border-b border-gray-200">
+      <nav
+        class="max-w-5xl mx-auto flex items-center justify-between p-4 text-gray-900"
+      >
+        <a href="/index.html" class="text-2xl font-bold text-black">
+          PDF <span class="text-red-600">EDITOR</span>
+        </a>
+
+        <button
+          id="nav-auth-btn"
+          class="bg-red-500 hover:bg-red-600 focus:ring-2 focus:ring-red-400 focus:outline-none text-white font-semibold px-5 py-2 rounded transition-colors"
+        >
+          Get Started
+        </button>
+      </nav>
+    </header>
+
+    <main
+      class="flex-grow flex flex-col items-center justify-center text-center px-6 py-20 space-y-8"
+    >
+      <div class="space-y-6">
+        <h1 class="text-4xl md:text-7xl font-extrabold leading-tight">
+          Edit Your PDFs Effortlessly
+        </h1>
+        <p class="text-lg md:text-2xl text-gray-600">
+          Convert, sign, and customize your documents — all from your browser.
+        </p>
+
+        <input type="file" id="pdf-file-input" accept=".pdf" class="hidden" />
+
+        <button
+          id="start-editing-btn"
+          class="mt-6 bg-red-500 hover:bg-red-600 focus:ring-2 focus:ring-red-400 focus:outline-none text-white font-semibold px-8 py-3 rounded text-lg transition-colors"
+        >
+          Start Editing PDF
+        </button>
+      </div>
+    </main>
+
+    <footer
+      class="bg-white border-t border-gray-200 text-gray-500 text-center py-4 text-sm"
+    >
+      © <span id="year"></span> PDF Editor. All rights reserved.
+    </footer>
+
+    <script>
+      document.getElementById("year").textContent = new Date().getFullYear();
+
+      const navAuthBtn = document.getElementById("nav-auth-btn");
+      const startEditingBtn = document.getElementById("start-editing-btn");
+      const fileInput = document.getElementById("pdf-file-input");
+
+      const TOKEN_KEY = "pdf-editor:access_token";
+      // NEW KEY: Used to store the selected file temporarily (File object can't be stored in localStorage/URL)
+      const TEMP_FILE_KEY = "pdf-editor:temp_file_for_upload";
+      const token = localStorage.getItem(TOKEN_KEY);
+
+      // --- Initialization Logic (remains mostly the same) ---
+      if (token) {
+        // Logged In User
+        navAuthBtn.textContent = "Dashboard";
+        navAuthBtn.onclick = () => {
+          window.location.href = "/dashboard/index.html";
+        };
+        startEditingBtn.onclick = () => fileInput.click();
+      } else {
+        // Guest User
+        navAuthBtn.textContent = "Start Editing"; // Simplified CTA for guest
+        navAuthBtn.onclick = () => fileInput.click(); // Nav button now also starts editing
+
+        // Main CTA triggers the file selection
+        startEditingBtn.onclick = () => fileInput.click();
+      }
+
+      // --- File Selection Handler (CRITICAL CHANGE) ---
+      fileInput.onchange = (event) => {
+        if (event.target.files.length > 0) {
+          const file = event.target.files[0];
+
+          if (file.type !== "application/pdf") {
+            alert("Please select a valid PDF file.");
+            fileInput.value = "";
+            return;
+          }
+
+          // 1. Store the selected file object in a global/temp variable, or use the FileList
+          // Since we are redirecting, we must use a shared storage mechanism.
+          // We will use sessionStorage to hold the File object reference.
+          // NOTE: We cannot store the File object itself, only its Data URL or a custom Blob reference.
+          // Since the *editor page* has the *upload button*, let's just redirect
+          // and let the user click the final upload button on the editor page for simplicity.
+
+          // *** The "easy way" requires a file input to be visible and clickable on the EDITOR page. ***
+          // We will simplify the flow:
+          // User clicks 'Start Editing' -> selects file -> stores file data -> redirects.
+
+          // We must store the file data (e.g., as a DataURL) in session storage for the editor to retrieve.
+          const reader = new FileReader();
+
+          reader.onload = function (e) {
+            // Store the Data URL and name temporarily
+            sessionStorage.setItem(
+              TEMP_FILE_KEY,
+              JSON.stringify({
+                name: file.name,
+                dataUrl: e.target.result,
+                type: file.type,
+              })
+            );
+
+            // 2. Redirect to the editor page with a flag
+            window.location.href = "/editor/index.html?autoUpload=true";
+          };
+
+          reader.readAsDataURL(file); // Read file to get Data URL for storage
+          fileInput.value = "";
+        }
+      };
+    </script>
+  </body>
+</html>

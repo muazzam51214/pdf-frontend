@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+  </head>
+  <body
+    class="bg-white text-gray-900 min-h-screen flex flex-col justify-center items-center"
+  >
+    <button id="start-btn" class="text-3xl font-bold text-red-600 mb-8">
+      Get Started
+    </button>
+
+    <!-- Register Section -->
+    <div
+      class="w-full max-w-md bg-white border-2 border-red-600 rounded-lg p-6 shadow-md mb-6"
+    >
+      <h2 class="text-xl font-semibold text-red-600 mb-4">Register</h2>
+
+      <input
+        id="reg_name"
+        type="text"
+        placeholder="Username"
+        class="w-full border border-gray-300 rounded px-3 py-2 mb-3 focus:outline-none focus:ring-2 focus:ring-red-400"
+      />
+      <input
+        id="reg_email"
+        type="email"
+        placeholder="Email"
+        class="w-full border border-gray-300 rounded px-3 py-2 mb-3 focus:outline-none focus:ring-2 focus:ring-red-400"
+      />
+      <input
+        id="reg_password"
+        type="password"
+        placeholder="Password"
+        class="w-full border border-gray-300 rounded px-3 py-2 mb-3 focus:outline-none focus:ring-2 focus:ring-red-400"
+      />
+
+      <button
+        onclick="register()"
+        class="w-full bg-red-600 hover:bg-red-700 text-white font-semibold rounded px-3 py-2 mb-3 transition"
+      >
+        Register
+      </button>
+
+      <div class="text-center">
+        Already have an account?&nbsp;<a
+          class="bg-text-500 hover:text-red-700 font-bold"
+          href="/login/index.html"
+          >Login</a
+        >
+      </div>
+    </div>
+    <script>
+      // --- CONSTANTS ---
+      const TOKEN_KEY = "pdf-editor:access_token";
+      const PENDING_FILE_KEY = "pdf-editor:pending_file_id";
+      const API_BASE_USERS = "http://localhost:8000/api/users";
+      const API_BASE_FILES = "http://localhost:8000/api/files";
+
+      let accessToken = null;
+      const startBtn = document.getElementById("start-btn");
+      const token = localStorage.getItem(TOKEN_KEY);
+
+      // --- EXISTING REDIRECT LOGIC ---
+      if (token) window.location.href = "/dashboard/index.html";
+
+      // Note: The redundant token check is simplified below for cleaner initialization
+      if (token) {
+        startBtn.textContent = "Dashboard";
+        startBtn.onclick = () =>
+          (window.location.href = "/dashboard/index.html");
+      } else {
+        startBtn.textContent = "Get Started";
+        // Assuming Get Started on this page links to the main home page if logged out
+        startBtn.onclick = () => (window.location.href = "/index.html");
+      }
+
+      // --- NEW: Helper function to claim the guest file ---
+      async function claimGuestFile(fileId, userToken) {
+        try {
+          console.log(`Attempting to claim file: ${fileId}`);
+
+          const res = await fetch(`${API_BASE_FILES}/assign-file/${fileId}`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${userToken}`,
+            },
+          });
+
+          if (!res.ok) {
+            // Log the failure but don't stop the user from proceeding
+            console.error(
+              `File claim failed (${res.status}):`,
+              await res.text()
+            );
+            return false;
+          }
+
+          console.log("File claimed successfully!");
+          return true;
+        } catch (error) {
+          console.error("Error during file claim process:", error);
+          return false;
+        }
+      }
+
+      // --- MODIFIED REGISTER FUNCTION ---
+      async function register() {
+        const pendingFileId = localStorage.getItem(PENDING_FILE_KEY); // Check for pending file ID
+
+        const payload = {
+          name: document.getElementById("reg_name").value,
+          email: document.getElementById("reg_email").value,
+          password: document.getElementById("reg_password").value,
+        };
+
+        try {
+          // 1. Attempt Registration
+          const res = await fetch(`${API_BASE_USERS}/register`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+
+          // Use a custom alert container if available, otherwise use alert()
+          if (!res.ok) {
+            const errorData = await res.json();
+            alert(
+              `Registration failed: ${errorData.message || res.statusText}`
+            );
+            return;
+          }
+
+          // 2. Extract Token and Save to Local Storage
+          const data = await res.json();
+          const newToken = data.payload?.access_token || data.access_token; // Adjust key based on your response structure
+
+          if (!newToken)
+            throw new Error("Registration succeeded but no token returned.");
+
+          localStorage.setItem(TOKEN_KEY, newToken);
+
+          // 3. Claim Pending File (If one exists)
+          if (pendingFileId) {
+            await claimGuestFile(pendingFileId, newToken);
+            localStorage.removeItem(PENDING_FILE_KEY); // Clear the ID after a successful attempt
+
+            // 4. Redirect to the EDITOR PAGE with the claimed file ID
+            alert(
+              "Registration successful! Your edits have been saved to your account."
+            );
+            window.location.href = `/editor/index.html?fileId=${pendingFileId}`;
+          } else {
+            // 4. Standard Redirect (No pending file)
+            alert("Registration successful, welcome to the Dashboard!");
+            window.location.href = `/dashboard/index.html`;
+          }
+        } catch (err) {
+          console.error(err);
+          // document.getElementById("reg_result").textContent = err; // Assuming you have a reg_result div
+          alert(`An unexpected error occurred: ${err.message}`);
+        }
+      }
+    </script>
+  </body>
+</html>

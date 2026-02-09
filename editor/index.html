@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>PDF Editor - Dashboard</title>
+    <link rel="stylesheet" href="./index.css" />
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"
+    />
+  </head>
+  <body>
+    <header>
+      <nav>
+        <a href="/index.html" class="text-2xl font-bold text-black">
+          PDF <span class="text-red-600">EDITOR</span>
+        </a>
+        <div class="controls">
+          <label for="pdf-file">Upload PDF</label>
+          <input id="pdf-file" type="file" />
+          <button id="btn-save">Save for Later</button>
+          <button id="btn-download">Download PDF</button>
+        </div>
+      </nav>
+    </header>
+
+    <div class="app-wrapper">
+      <!-- Toolbar -->
+      <div id="toolbar">
+        <button id="btn-select" title="Select Tool">
+          <i class="fas fa-mouse-pointer"></i>
+        </button>
+        <button id="btn-move" title="Move Tool">
+          <i class="fas fa-arrows"></i>
+        </button>
+        <button id="btn-undo" title="Undo">
+          <i class="fas fa-rotate-left"></i>
+        </button>
+        <button id="btn-redo" title="Redo">
+          <i class="fas fa-rotate-right"></i>
+        </button>
+        <button id="btn-text" title="Add Text">
+          <i class="fas fa-font"></i>
+        </button>
+        <button id="btn-edit-text" title="Edit PDF Text">
+          <i class="fas fa-i-cursor"></i>
+        </button>
+        <button id="btn-sign" title="Add Signature">
+          <i class="fas fa-pen-fancy"></i>
+        </button>
+        <button id="btn-line" title="Draw Line">
+          <i class="fas fa-minus"></i>
+        </button>
+        <button id="btn-circle" title="Draw Circle">
+          <i class="far fa-circle"></i>
+        </button>
+        <button id="btn-rect" title="Draw Box">
+          <i class="far fa-square"></i>
+        </button>
+        <button id="btn-freehand" title="Freehand">
+          <i class="fas fa-pencil-alt"></i>
+        </button>
+        <button id="btn-delete" title="Eraser">
+          <i class="fas fa-eraser"></i>
+        </button>
+        <button id="btn-highlight" title="Highlight">
+          <i class="fas fa-highlighter"></i>
+        </button>
+        <button id="btn-layer-up" title="Layer Up" style="display: none">
+          <i class="fas fa-arrow-up"></i>
+        </button>
+        <button id="btn-layer-down" title="Layer Down" style="display: none">
+          <i class="fas fa-arrow-down"></i>
+        </button>
+        <label for="img-file" title="Upload Image"
+          ><i class="far fa-image"></i
+        ></label>
+        <input id="img-file" type="file" accept="image/*" />
+        <button id="btn-print" title="Print" style="display: none">
+          <i class="fas fa-print"></i>
+        </button>
+        <input id="search-input" type="text" placeholder="Search..." />
+      </div>
+
+      <!-- Floating Toolbar -->
+      <div id="floating-toolbar">
+        <div class="toolbar-buttons">
+          <button id="btn-prev" title="Up">
+            <i class="fas fa-arrow-left"></i>
+          </button>
+          <button id="btn-next" title="Down">
+            <i class="fas fa-arrow-right"></i>
+          </button>
+          <button id="btn-pan" title="Pan">
+            <i class="fas fa-arrows-alt"></i>
+          </button>
+          <button id="btn-fit" title="Fit Page">
+            <i class="fas fa-expand"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- PDF Container -->
+      <div id="pdf-container"></div>
+    </div>
+
+    <script type="module" src="/editor/script.js"></script>
+  </body>
+</html>

@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>PDF Editor Login</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+  </head>
+  <body
+    class="bg-white text-gray-900 min-h-screen flex flex-col justify-center items-center"
+  >
+    <button id="start-btn" class="text-3xl font-bold text-red-600 mb-8">
+      Get Started
+    </button>
+
+    <!-- Login Section -->
+    <div
+      class="w-full max-w-md bg-white border-2 border-red-600 rounded-lg p-6 shadow-md mb-6"
+    >
+      <h2 class="text-xl font-semibold text-red-600 mb-4">Login</h2>
+      <input
+        class="w-full mb-3 p-2 border rounded"
+        type="email"
+        id="login_email"
+        placeholder="Email"
+      /><br />
+      <input
+        class="w-full mb-3 p-2 border rounded"
+        type="password"
+        id="login_password"
+        placeholder="Password"
+      /><br />
+      <button
+        class="w-full bg-red-600 hover:bg-red-700 text-white font-semibold rounded px-3 py-2 mb-3 transition"
+        onclick="login()"
+      >
+        Login
+      </button>
+      <div class="text-center">
+        Don't have an account?&nbsp;<a
+          class="text-red-500 hover:text-red-700 font-bold"
+          href="/signup/index.html"
+          >Login</a
+        >
+      </div>
+    </div>
+
+    <script>
+      // --- CONSTANTS ---
+      const TOKEN_KEY = "pdf-editor:access_token";
+      const PENDING_FILE_KEY = "pdf-editor:pending_file_id";
+      const API_BASE_USERS = "http://localhost:8000/api/users";
+      const API_BASE_FILES = "http://localhost:8000/api/files"; // Assuming file API lives here
+
+      let accessToken = null;
+      const startBtn = document.getElementById("start-btn");
+      const token = localStorage.getItem(TOKEN_KEY);
+
+      // --- EXISTING REDIRECT LOGIC ---
+      if (token) window.location.href = "/dashboard/index.html";
+      if (token) {
+        startBtn.textContent = "Dashboard";
+        startBtn.onclick = () =>
+          (window.location.href = "/dashboard/index.html");
+      } else {
+        startBtn.textContent = "Get Started";
+        // Linking to signup is misleading; link to home where file selection happens
+        startBtn.onclick = () => (window.location.href = "/index.html");
+      }
+
+      // --- Helper function to claim the guest file (Identical to signup.js) ---
+      async function claimGuestFile(fileId, userToken) {
+        try {
+          console.log(`Attempting to claim file: ${fileId}`);
+
+          const res = await fetch(`${API_BASE_FILES}/assign-file/${fileId}`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${userToken}`,
+            },
+          });
+
+          if (!res.ok) {
+            console.error(
+              `File claim failed (${res.status}):`,
+              await res.text()
+            );
+            return false;
+          }
+
+          console.log("File claimed successfully!");
+          return true;
+        } catch (error) {
+          console.error("Error during file claim process:", error);
+          return false;
+        }
+      }
+
+      // --- MODIFIED LOGIN FUNCTION ---
+      async function login() {
+        const pendingFileId = localStorage.getItem(PENDING_FILE_KEY); // Check for pending file ID
+
+        const payload = {
+          email: document.getElementById("login_email").value,
+          password: document.getElementById("login_password").value,
+        };
+
+        try {
+          // 1. Attempt Login
+          const res = await fetch(`${API_BASE_USERS}/login`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+
+          const data = await res.json();
+
+          if (!res.ok || data.code !== 200 || !data.payload?.access_token) {
+            alert(
+              `Login failed: ${
+                data.message || "Invalid credentials or unknown error"
+              }`
+            );
+            return;
+          }
+
+          // 2. Extract Token and Save to Local Storage
+          const newToken = data.payload.access_token;
+          localStorage.setItem(TOKEN_KEY, newToken);
+
+          // 3. Claim Pending File (If one exists)
+          if (pendingFileId) {
+            await claimGuestFile(pendingFileId, newToken);
+            localStorage.removeItem(PENDING_FILE_KEY); // Clear the ID after a successful attempt
+
+            // 4. Redirect to the EDITOR PAGE with the claimed file ID
+            alert("Login successful! Your edits have been loaded.");
+            window.location.href = `/editor/index.html?fileId=${pendingFileId}`;
+          } else {
+            // 4. Standard Redirect (No pending file)
+            alert("Login successful!");
+            window.location.href = `/dashboard/index.html`;
+          }
+        } catch (err) {
+          alert(`Login failed: ${err.message}`);
+        }
+      }
+    </script>
+  </body>
+</html>

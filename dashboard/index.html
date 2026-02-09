@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <title>PDF Editor - My Files</title>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+  </head>
+  <body class="bg-white text-gray-900 flex flex-col min-h-screen">
+    <!-- Navbar -->
+    <header class="bg-white border-b border-gray-200">
+      <nav
+        class="max-w-5xl mx-auto flex items-center justify-between p-4 text-gray-900"
+      >
+        <a href="/index.html" class="text-2xl font-bold text-black">
+          PDF <span class="text-red-600">EDITOR</span>
+        </a>
+        <div class="flex gap-4 items-center">
+          <input type="file" id="pdf-file-input" accept=".pdf" class="hidden" />
+
+          <button
+            id="start-editing-btn"
+            class="bg-red-500 hover:bg-red-600 focus:ring-2 focus:ring-red-400 focus:outline-none text-white font-semibold px-5 py-2 rounded transition-colors"
+          >
+            Edit New PDF
+          </button>
+
+          <button
+            id="logout-btn"
+            class="bg-red-500 hover:bg-red-600 focus:ring-2 focus:ring-red-400 focus:outline-none text-white font-semibold px-5 py-2 rounded transition-colors"
+          >
+            Logout
+          </button>
+        </div>
+      </nav>
+    </header>
+
+    <!-- Main content -->
+    <main class="flex-grow max-w-6xl mx-auto p-6">
+      <h1 class="text-3xl font-bold mb-6">My Files</h1>
+
+      <div class="overflow-x-auto">
+        <table
+          class="min-w-full border border-gray-200 divide-y divide-gray-200"
+        >
+          <thead class="bg-gray-50">
+            <tr>
+              <th
+                class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
+              >
+                File Name
+              </th>
+              <th
+                class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
+              >
+                File Uploaded At
+              </th>
+              <th
+                class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
+              >
+                Last Time Modified At
+              </th>
+              <th
+                class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
+              >
+                Actions
+              </th>
+            </tr>
+          </thead>
+          <tbody id="file-table-body" class="bg-white divide-y divide-gray-200">
+            <!-- Rows injected via JS -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Pagination (optional) -->
+      <div class="mt-4 flex justify-between items-center">
+        <button
+          id="prev-page"
+          class="bg-gray-200 px-4 py-2 rounded hover:bg-gray-300"
+        >
+          Previous
+        </button>
+        <span id="page-info" class="text-gray-700"></span>
+        <button
+          id="next-page"
+          class="bg-gray-200 px-4 py-2 rounded hover:bg-gray-300"
+        >
+          Next
+        </button>
+      </div>
+    </main>
+
+    <!-- Footer -->
+    <footer
+      class="bg-white border-t border-gray-200 text-gray-500 text-center py-4 text-sm"
+    >
+      © <span id="year"></span> PDF Editor. All rights reserved.
+    </footer>
+
+    <script>
+      let currentPage = 1;
+      const limit = 5;
+      const token = localStorage.getItem("pdf-editor:access_token");
+
+      async function fetchMyFiles(page = 1) {
+        try {
+          const res = await fetch(
+            `http://localhost:8000/api/files/me?page=${page}&limit=${limit}`,
+            { headers: { Authorization: `Bearer ${token}` } }
+          );
+          const json = await res.json();
+          const tbody = document.getElementById("file-table-body");
+          tbody.innerHTML = "";
+
+          const files = json.data.files || [];
+          files.forEach((file) => {
+            const fileId = file.id || "N/A";
+            const row = document.createElement("tr");
+            row.classList.add("hover:bg-gray-50");
+            row.innerHTML = `
+          <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${file.name}</td>
+          <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${file.created_at}</td>
+          <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${file.updated_at}</td>
+          <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+            <a href="/editor/index.html?fileId=${fileId}" class="text-red-600 hover:text-red-800 font-semibold">Edit</a>
+          </td>
+        `;
+            tbody.appendChild(row);
+          });
+
+          // Update pagination info
+          document.getElementById(
+            "page-info"
+          ).textContent = `Page ${json.data.page} of ${json.data.pages}`;
+        } catch (err) {
+          console.error("Failed to fetch files:", err);
+        }
+      }
+
+      document.getElementById("prev-page").addEventListener("click", () => {
+        if (currentPage > 1) {
+          currentPage--;
+          fetchMyFiles(currentPage);
+        }
+      });
+
+      document.getElementById("next-page").addEventListener("click", () => {
+        currentPage++;
+        fetchMyFiles(currentPage);
+      });
+
+      fetchMyFiles(currentPage);
+    </script>
+    <script>
+      const logoutBtn = document.getElementById("logout-btn");
+
+      logoutBtn.addEventListener("click", () => {
+        // 1) Remove the token from localStorage
+        localStorage.removeItem("pdf-editor:access_token");
+
+        // 2) Optionally remove any pending file or temporary data
+        localStorage.removeItem("pdf-editor:pending_file_id");
+
+        // 3) Redirect user to login page
+        window.location.href = "/";
+      });
+    </script>
+
+    <script>
+      const startEditingBtn = document.getElementById("start-editing-btn");
+      const fileInput = document.getElementById("pdf-file-input");
+
+      const TOKEN_KEY = "pdf-editor:access_token";
+      // NEW KEY: Used to store the selected file temporarily (File object can't be stored in localStorage/URL)
+      const TEMP_FILE_KEY = "pdf-editor:temp_file_for_upload";
+    
+
+      startEditingBtn.onclick = () => fileInput.click();
+
+      fileInput.onchange = (event) => {
+        if (event.target.files.length > 0) {
+          const file = event.target.files[0];
+
+          if (file.type !== "application/pdf") {
+            alert("Please select a valid PDF file.");
+            fileInput.value = "";
+            return;
+          }
+
+          // We must store the file data (e.g., as a DataURL) in session storage for the editor to retrieve.
+          const reader = new FileReader();
+
+          reader.onload = function (e) {
+            // Store the Data URL and name temporarily
+            sessionStorage.setItem(
+              TEMP_FILE_KEY,
+              JSON.stringify({
+                name: file.name,
+                dataUrl: e.target.result,
+                type: file.type,
+              })
+            );
+
+            // 2. Redirect to the editor page with a flag
+            window.location.href = "/editor/index.html?autoUpload=true";
+          };
+
+          reader.readAsDataURL(file); // Read file to get Data URL for storage
+          fileInput.value = "";
+        }
+      };
+    </script>
+  </body>
+</html>
